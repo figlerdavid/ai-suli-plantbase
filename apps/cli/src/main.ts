@@ -1,1 +1,3 @@
-console.log('Hello World');
+import { createProgram } from './program.js';
+
+createProgram().parse();
