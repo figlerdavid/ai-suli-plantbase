@@ -74,6 +74,9 @@ importers:
       commander:
         specifier: ^15.0.0
         version: 15.0.0
+      core:
+        specifier: workspace:*
+        version: link:../../packages/core
 
   packages/core:
     dependencies:

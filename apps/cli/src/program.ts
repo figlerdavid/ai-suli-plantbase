@@ -1,4 +1,6 @@
 import { Command } from 'commander';
+import { echo } from 'core';
+import { runInteractiveEcho } from './interactive-echo.js';
 
 export function createProgram(): Command {
   const program = new Command();
@@ -12,8 +14,12 @@ export function createProgram(): Command {
     .command('ask')
     .argument('[question]', 'természetes nyelvű kérdés a növény-katalógusról')
     .description('kérdés a katalógusról; kérdés nélkül interaktív mód')
-    .action(() => {
-      console.log('nincs implementálva');
+    .action((question?: string) => {
+      if (question === undefined) {
+        return runInteractiveEcho();
+      }
+      process.stdout.write(`${echo(question)}\n`);
+      return undefined;
     });
 
   return program;
