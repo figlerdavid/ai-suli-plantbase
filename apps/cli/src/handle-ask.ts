@@ -32,6 +32,7 @@ export async function handleAsk(
       answer: result.answer,
       model: result.model,
       usage: result.usage,
+      toolSteps: result.toolSteps,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Ismeretlen hiba';

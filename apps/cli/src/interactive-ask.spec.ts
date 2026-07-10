@@ -28,6 +28,7 @@ const fakeAskAgent: AskAgent = async (
   messages: [{ role: 'user', content: question }],
   model: 'claude-sonnet-5',
   usage: { inputTokens: 1, outputTokens: 1 },
+  toolSteps: [],
 });
 
 describe('runInteractiveAsk', () => {

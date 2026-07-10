@@ -27,6 +27,7 @@ function fakeAskAgent(answer: string): AskAgent {
     messages: [{ role: 'user', content: question }],
     model: 'claude-sonnet-5',
     usage: { inputTokens: 1, outputTokens: 2 },
+    toolSteps: [],
   });
 }
 

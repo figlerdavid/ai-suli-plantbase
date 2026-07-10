@@ -8,6 +8,7 @@ export type InteractionLogEntry = {
   answer: string;
   model: string;
   usage: { inputTokens: number; outputTokens: number };
+  toolSteps?: unknown;
 };
 
 export interface InteractionLoggerLike {
