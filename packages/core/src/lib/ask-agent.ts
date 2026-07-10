@@ -1,25 +1,15 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { loadConfig, type Config } from './config.js';
-import { runSql } from './run-sql-tool.js';
+import { createListCategoriesTool } from './list-categories-tool.js';
+import { createRunSqlTool } from './run-sql-tool.js';
 import { SYSTEM_PROMPT } from './system-prompt.js';
-
-const RUN_SQL_TOOL: Anthropic.Tool = {
-  name: 'runSql',
-  description:
-    'Read-only SQL SELECT lekérdezés futtatása a products katalóguson.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      query: { type: 'string', description: 'A futtatandó SELECT lekérdezés.' },
-    },
-    required: ['query'],
-  },
-};
+import type { Tool } from './tool.js';
 
 const MAX_TOOL_STEPS = 8;
 
 export type ToolStep = {
-  sql: string;
+  tool: string;
+  input: unknown;
   result: string;
   isError: boolean;
 };
@@ -36,6 +26,7 @@ export type AskAgentResult = {
 export type AskAgentDeps = {
   client?: Anthropic;
   config?: Config;
+  tools?: Tool[];
 };
 
 export type AskAgent = (question: string) => Promise<AskAgentResult>;
@@ -46,6 +37,14 @@ export async function askAgent(
 ): Promise<AskAgentResult> {
   const config = deps.config ?? loadConfig();
   const client = deps.client ?? new Anthropic({ apiKey: config.apiKey });
+  // Új tool felvétele = egy sor itt; a végrehajtó ciklus nem tud a konkrét
+  // toolokról, csak a nevük alapján dispatchol (konvenciok.md: "Bekötés = egy sor").
+  const tools = deps.tools ?? [
+    createRunSqlTool(config.databaseUrlReadonly),
+    createListCategoriesTool(config.databaseUrlReadonly),
+  ];
+  const toolsByName = new Map(tools.map((tool) => [tool.spec.name, tool]));
+
   const messages: Anthropic.MessageParam[] = [
     { role: 'user', content: question },
   ];
@@ -59,7 +58,7 @@ export async function askAgent(
       model: config.model,
       max_tokens: 1024,
       system: SYSTEM_PROMPT,
-      tools: [RUN_SQL_TOOL],
+      tools: tools.map((tool) => tool.spec),
       messages,
     });
 
@@ -90,9 +89,14 @@ export async function askAgent(
     const toolResults: Anthropic.ToolResultBlockParam[] = [];
 
     for (const toolUse of toolUseBlocks) {
-      const outcome = await runSql(toolUse.input, config.databaseUrlReadonly);
+      const tool = toolsByName.get(toolUse.name);
+      const outcome = tool
+        ? await tool.run(toolUse.input)
+        : { content: `Ismeretlen tool: ${toolUse.name}`, isError: true };
+
       toolSteps.push({
-        sql: outcome.sql,
+        tool: toolUse.name,
+        input: toolUse.input,
         result: outcome.content,
         isError: outcome.isError,
       });

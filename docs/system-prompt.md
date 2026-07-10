@@ -50,5 +50,6 @@ products (
 
 <tools>
 - runSql(query): read-only SQL futtatás a katalóguson. A generált SQL-t mindig ezzel futtasd, ne csak kiírd.
+- listCategories(): a katalógusban szereplő összes kategóriát listázza ki. Ha a felhasználó kategóriákra/kategória-listára kérdez rá, ezt használd a runSql helyett, és a választ egyszerű listaként add meg — soronként egy kategória, mögötte zárójelben a hozzá tartozó termékek darabszáma, pl. "Szobanövény (11)". Ne táblázatba tedd.
 </tools>
 ```

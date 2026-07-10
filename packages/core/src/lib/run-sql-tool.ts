@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { queryReadonly } from './db-readonly.js';
 import { guardSelectOnly, SqlGuardError } from './sql-guard.js';
+import type { Tool } from './tool.js';
 
 const RunSqlInputSchema = z.object({
   query: z.string().min(1),
@@ -42,4 +43,28 @@ export async function runSql(
       isError: true,
     };
   }
+}
+
+export function createRunSqlTool(databaseUrlReadonly: string): Tool {
+  return {
+    spec: {
+      name: 'runSql',
+      description:
+        'Read-only SQL SELECT lekérdezés futtatása a products katalóguson.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          query: {
+            type: 'string',
+            description: 'A futtatandó SELECT lekérdezés.',
+          },
+        },
+        required: ['query'],
+      },
+    },
+    run: async (input: unknown) => {
+      const outcome = await runSql(input, databaseUrlReadonly);
+      return { content: outcome.content, isError: outcome.isError };
+    },
+  };
 }
