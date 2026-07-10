@@ -1,7 +1,8 @@
 import * as readline from 'node:readline';
-import { echo } from 'core';
+import { handleAsk, type HandleAskOptions } from './handle-ask.js';
 
-export function runInteractiveEcho(
+export function runInteractiveAsk(
+  options: Omit<HandleAskOptions, 'output' | 'error'>,
   input: NodeJS.ReadableStream = process.stdin,
   output: NodeJS.WritableStream = process.stdout,
 ): Promise<void> {
@@ -13,7 +14,10 @@ export function runInteractiveEcho(
         rl.close();
         return;
       }
-      output.write(`${echo(line)}\n`);
+      rl.pause();
+      handleAsk(line, { ...options, output })
+        .catch(() => undefined)
+        .finally(() => rl.resume());
     });
 
     rl.on('close', () => resolve());

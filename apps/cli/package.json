@@ -99,6 +99,7 @@
   },
   "dependencies": {
     "commander": "^15.0.0",
-    "core": "workspace:*"
+    "core": "workspace:*",
+    "dotenv": "^17.4.2"
   }
 }

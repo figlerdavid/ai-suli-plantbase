@@ -1,6 +1,7 @@
 import { Command } from 'commander';
-import { echo } from 'core';
-import { runInteractiveEcho } from './interactive-echo.js';
+import { askAgent, InteractionLogger } from 'core';
+import { handleAsk } from './handle-ask.js';
+import { runInteractiveAsk } from './interactive-ask.js';
 
 export function createProgram(): Command {
   const program = new Command();
@@ -13,14 +14,19 @@ export function createProgram(): Command {
   program
     .command('ask')
     .argument('[question]', 'természetes nyelvű kérdés a növény-katalógusról')
+    .option('--show-prompt', 'a teljes prompt (system + üzenetek) kiírása')
     .description('kérdés a katalógusról; kérdés nélkül interaktív mód')
-    .action((question?: string) => {
-      if (question === undefined) {
-        return runInteractiveEcho();
-      }
-      process.stdout.write(`${echo(question)}\n`);
-      return undefined;
-    });
+    .action(
+      (question: string | undefined, options: { showPrompt?: boolean }) => {
+        const logger = new InteractionLogger('logs');
+        const showPrompt = Boolean(options.showPrompt);
+
+        if (question === undefined) {
+          return runInteractiveAsk({ askAgent, logger, showPrompt });
+        }
+        return handleAsk(question, { askAgent, logger, showPrompt });
+      },
+    );
 
   return program;
 }
