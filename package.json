@@ -2,7 +2,9 @@
   "name": "plantbase",
   "private": true,
   "packageManager": "pnpm@10.18.2",
-  "scripts": {},
+  "scripts": {
+    "plantbase": "nx build cli && node apps/cli/dist/main.js"
+  },
   "devDependencies": {
     "@nx/esbuild": "23.0.1",
     "@nx/eslint": "23.0.1",
