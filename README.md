@@ -14,15 +14,16 @@ A lakberendező sok időt tölt azzal, hogy a szoba adottságai (fény, méret, 
 felhasználó ──▶ CLI (apps/cli) ──▶ askAgent (packages/core) ──▶ Anthropic API
                                          │        ▲
                                          ▼        │ tool_result
-                                    runSql tool ───┘
+                                  runSql / listCategories ──┘
                                          │
                                          ▼
                               PostgreSQL (read-only kapcsolat)
 ```
 
-- **Kézzel írt tool-use loop.** Az `askAgent` az `@anthropic-ai/sdk` `messages.create`-je fölé épített, kézzel írt ciklus (nem az SDK beépített `toolRunner`-je), hogy a mechanika — kérdés → SQL-generálás → futtatás → válasz — végig látható maradjon. Legfeljebb 8 tool-lépés után egy záró, tool nélküli hívással kényszeríti ki a természetes nyelvű összegzést, akkor is, ha nincs pontos találat.
-- **Két adatbázis-kapcsolat, két jogosultság.** Az agent `runSql` toolja egy READ-ONLY Postgres-szerepen (`plantbase_ro`) fut, ami csak `SELECT`-et engedélyez — ezt a DB maga kényszeríti ki, nem csak az alkalmazás kódja. Emellett egy alkalmazás-szintű guard (`sql-guard.ts`) is tiltja az INSERT/UPDATE/DELETE/DDL-t, és automatikusan `LIMIT`-et told a lekérdezésekhez. A séma/migráció/seed egy külön, írható-olvasható kapcsolaton megy Prismán keresztül — az agent maga sosem kérdez Prismán át.
-- **Átláthatóság.** Minden interakció (system prompt, üzenetek, generált SQL, eredmény, válasz, token-felhasználás) egy `logs/<munkamenet-kezdete>.jsonl` fájlba naplózódik. A `--show-prompt` kapcsoló kiírja a teljes promptot a válasz elé.
+- **Kézzel írt tool-use loop.** Az `askAgent` az `@anthropic-ai/sdk` `messages.create`-je fölé épített, kézzel írt ciklus (nem az SDK beépített `toolRunner`-je), hogy a mechanika — kérdés → tool-hívás → futtatás → válasz — végig látható maradjon. Legfeljebb 8 tool-lépés után egy záró, tool nélküli hívással kényszeríti ki a természetes nyelvű összegzést, akkor is, ha nincs pontos találat.
+- **Két tool, egy közös `Tool` szerződés.** `runSql(query)`: a modell által generált, tetszőleges `SELECT` lekérdezést futtat. `listCategories()`: fix (nem LLM-generált) lekérdezéssel kilistázza a kategóriákat, kategóriánként a hozzá tartozó termékek darabszámával. Mindkettő a `packages/core/src/lib/tool.ts`-ben definiált egységes `{ spec, run }` alakot követi — az `askAgent` végrehajtó ciklusa a tool nevéből dispatchol, így egy új tool bekötése csak egy bejegyzés a toolset-tömbben, nem igényel új elágazást a ciklusban.
+- **Két adatbázis-kapcsolat, két jogosultság.** Mindkét tool egy READ-ONLY Postgres-szerepen (`plantbase_ro`) fut, ami csak `SELECT`-et engedélyez — ezt a DB maga kényszeríti ki, nem csak az alkalmazás kódja. Emellett egy alkalmazás-szintű guard (`sql-guard.ts`) is tiltja az INSERT/UPDATE/DELETE/DDL-t a `runSql`-nél, és automatikusan `LIMIT`-et told a lekérdezésekhez. A séma/migráció/seed egy külön, írható-olvasható kapcsolaton megy Prismán keresztül — az agent maga sosem kérdez Prismán át.
+- **Átláthatóság.** Minden interakció (system prompt, üzenetek, meghívott tool-ok bemenete/eredménye, válasz, token-felhasználás) egy `logs/<munkamenet-kezdete>.jsonl` fájlba naplózódik. A `--show-prompt` kapcsoló kiírja a teljes promptot a válasz elé.
 
 ## Tech stack
 
@@ -37,7 +38,8 @@ felhasználó ──▶ CLI (apps/cli) ──▶ askAgent (packages/core) ──
 ```
 plantbase/
 ├── packages/core   agent-logika: config, system-prompt, ask-agent (tool-use loop),
-│                   sql-guard, db-readonly, run-sql-tool, interaction-logger
+│                   tool (közös Tool-szerződés), run-sql-tool, list-categories-tool,
+│                   sql-guard, db-readonly, interaction-logger
 ├── packages/db     Prisma lib: schema.prisma, migrations/, seed, generált kliens
 ├── apps/cli        CLI: program.ts (commander), handle-ask.ts, interactive-ask.ts, main.ts
 ├── docker-compose.yml + docker/postgres/init/   lokális Postgres, RW + RO szerepek
@@ -87,6 +89,25 @@ pnpm plantbase ask "Milyen pozsgásaim vannak raktáron, 3000 Ft alatt?"
 ...
 ```
 
+**Kategóriák listázása** (a `listCategories` toolt hívja, nem a `runSql`-t):
+
+```bash
+pnpm plantbase ask "Milyen kategóriák vannak a katalógusban?"
+```
+
+```
+A katalógusban a következő kategóriák találhatók:
+
+- Szobanövény (11)
+- Virágzó (5)
+- Fa-cserje (3)
+- Lógó (3)
+- Pozsgás (3)
+- Fűszer (2)
+- Kaktusz (2)
+- Kerti (1)
+```
+
 **Interaktív mód** (argumentum nélkül; soronként kérdezhetsz, `exit`-tel lépsz ki):
 
 ```bash
@@ -99,7 +120,7 @@ pnpm plantbase ask
 pnpm plantbase ask --show-prompt "Mitől függ egy növény fényigénye?"
 ```
 
-**Naplók:** minden futtatás egy `logs/<időbélyeg>.jsonl` fájlt hoz létre; soronként egy JSON objektum (system prompt, üzenetek, generált SQL + eredmény, válasz, token-felhasználás).
+**Naplók:** minden futtatás egy `logs/<időbélyeg>.jsonl` fájlt hoz létre; soronként egy JSON objektum (system prompt, üzenetek, a meghívott tool-ok bemenete + eredménye, válasz, token-felhasználás).
 
 ## Fejlesztés
 
